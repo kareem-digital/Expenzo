@@ -24,13 +24,38 @@ def get_user_by_id(user_id):
     }
 
 
-def get_summary_stats(user_id, date_from=None, date_to=None):
-    conn = get_db()
-    date_clause = ""
-    params = [user_id]
+def _build_filter_clause(date_from=None, date_to=None, q=None, categories=None, amount_min=None, amount_max=None):
+    clauses = []
+    params = []
+
     if date_from and date_to:
-        date_clause = "AND date BETWEEN ? AND ?"
+        clauses.append("AND date BETWEEN ? AND ?")
         params += [date_from, date_to]
+
+    if q:
+        clauses.append("AND description LIKE ? COLLATE NOCASE")
+        params.append(f"%{q}%")
+
+    if categories:
+        placeholders = ",".join("?" * len(categories))
+        clauses.append(f"AND category IN ({placeholders})")
+        params += list(categories)
+
+    if amount_min is not None:
+        clauses.append("AND amount >= ?")
+        params.append(amount_min)
+
+    if amount_max is not None:
+        clauses.append("AND amount <= ?")
+        params.append(amount_max)
+
+    return " ".join(clauses), params
+
+
+def get_summary_stats(user_id, date_from=None, date_to=None, q=None, categories=None, amount_min=None, amount_max=None):
+    conn = get_db()
+    filter_clause, filter_params = _build_filter_clause(date_from, date_to, q, categories, amount_min, amount_max)
+    params = [user_id] + filter_params
 
     try:
         summary = conn.execute(
@@ -39,7 +64,7 @@ def get_summary_stats(user_id, date_from=None, date_to=None):
                    COUNT(*) AS transaction_count
             FROM expenses
             WHERE user_id = ?
-            {date_clause}
+            {filter_clause}
             """,
             params,
         ).fetchone()
@@ -49,7 +74,7 @@ def get_summary_stats(user_id, date_from=None, date_to=None):
             SELECT category, SUM(amount) AS category_total
             FROM expenses
             WHERE user_id = ?
-            {date_clause}
+            {filter_clause}
             GROUP BY category
             ORDER BY category_total DESC
             LIMIT 1
@@ -66,14 +91,10 @@ def get_summary_stats(user_id, date_from=None, date_to=None):
     }
 
 
-def get_recent_transactions(user_id, limit=10, date_from=None, date_to=None):
+def get_recent_transactions(user_id, limit=10, date_from=None, date_to=None, q=None, categories=None, amount_min=None, amount_max=None):
     conn = get_db()
-    date_clause = ""
-    params = [user_id]
-    if date_from and date_to:
-        date_clause = "AND date BETWEEN ? AND ?"
-        params += [date_from, date_to]
-    params.append(limit)
+    filter_clause, filter_params = _build_filter_clause(date_from, date_to, q, categories, amount_min, amount_max)
+    params = [user_id] + filter_params + [limit]
 
     try:
         rows = conn.execute(
@@ -81,7 +102,7 @@ def get_recent_transactions(user_id, limit=10, date_from=None, date_to=None):
             SELECT id, date, description, category, amount
             FROM expenses
             WHERE user_id = ?
-            {date_clause}
+            {filter_clause}
             ORDER BY date DESC, id DESC
             LIMIT ?
             """,
@@ -102,13 +123,10 @@ def get_recent_transactions(user_id, limit=10, date_from=None, date_to=None):
     ]
 
 
-def get_all_transactions(user_id, date_from=None, date_to=None):
+def get_all_transactions(user_id, date_from=None, date_to=None, q=None, categories=None, amount_min=None, amount_max=None):
     conn = get_db()
-    date_clause = ""
-    params = [user_id]
-    if date_from and date_to:
-        date_clause = "AND date BETWEEN ? AND ?"
-        params += [date_from, date_to]
+    filter_clause, filter_params = _build_filter_clause(date_from, date_to, q, categories, amount_min, amount_max)
+    params = [user_id] + filter_params
 
     try:
         rows = conn.execute(
@@ -116,7 +134,7 @@ def get_all_transactions(user_id, date_from=None, date_to=None):
             SELECT id, date, description, category, amount
             FROM expenses
             WHERE user_id = ?
-            {date_clause}
+            {filter_clause}
             ORDER BY date DESC, id DESC
             """,
             params,
@@ -335,13 +353,10 @@ def get_current_month_spending_by_category(user_id):
     return {row["category"]: row["total"] for row in rows}
 
 
-def get_category_breakdown(user_id, date_from=None, date_to=None):
+def get_category_breakdown(user_id, date_from=None, date_to=None, q=None, categories=None, amount_min=None, amount_max=None):
     conn = get_db()
-    date_clause = ""
-    params = [user_id]
-    if date_from and date_to:
-        date_clause = "AND date BETWEEN ? AND ?"
-        params += [date_from, date_to]
+    filter_clause, filter_params = _build_filter_clause(date_from, date_to, q, categories, amount_min, amount_max)
+    params = [user_id] + filter_params
 
     try:
         rows = conn.execute(
@@ -349,7 +364,7 @@ def get_category_breakdown(user_id, date_from=None, date_to=None):
             SELECT category, SUM(amount) AS amount
             FROM expenses
             WHERE user_id = ?
-            {date_clause}
+            {filter_clause}
             GROUP BY category
             ORDER BY amount DESC
             """,

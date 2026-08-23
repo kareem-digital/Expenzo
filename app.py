@@ -151,6 +151,18 @@ def _parse_date(value):
     return value
 
 
+def _parse_amount(value):
+    if not value:
+        return None
+    try:
+        amount = float(value)
+    except ValueError:
+        return None
+    if amount < 0:
+        return None
+    return amount
+
+
 def _format_categories(raw_categories):
     return [
         {
@@ -205,6 +217,16 @@ def profile():
         date_from = None
         date_to = None
 
+    q = request.args.get("q", "").strip() or None
+    selected_categories = [c for c in request.args.getlist("category") if c in EXPENSE_CATEGORIES]
+    amount_min = _parse_amount(request.args.get("amount_min"))
+    amount_max = _parse_amount(request.args.get("amount_max"))
+
+    if amount_min is not None and amount_max is not None and amount_min > amount_max:
+        flash("Minimum amount must not exceed maximum amount.", "error")
+        amount_min = None
+        amount_max = None
+
     presets = _preset_ranges()
     if date_from is None and date_to is None:
         active_preset = "all_time"
@@ -215,7 +237,18 @@ def profile():
                 active_preset = name
                 break
 
-    summary = profile_queries.get_summary_stats(user_id, date_from=date_from, date_to=date_to)
+    filter_kwargs = {
+        "q": q,
+        "categories": selected_categories,
+        "amount_min": amount_min,
+        "amount_max": amount_max,
+    }
+
+    filters_active = bool(
+        date_from or date_to or q or selected_categories or amount_min is not None or amount_max is not None
+    )
+
+    summary = profile_queries.get_summary_stats(user_id, date_from=date_from, date_to=date_to, **filter_kwargs)
     stats = [
         {"label": "Total spent", "value": f"₹{summary['total_spent']:,.2f}"},
         {"label": "Transactions", "value": str(summary["transaction_count"])},
@@ -231,11 +264,13 @@ def profile():
             "category_slug": tx["category"].lower(),
             "amount": f"{tx['amount']:,.2f}",
         }
-        for tx in profile_queries.get_recent_transactions(user_id, limit=10, date_from=date_from, date_to=date_to)
+        for tx in profile_queries.get_recent_transactions(
+            user_id, limit=10, date_from=date_from, date_to=date_to, **filter_kwargs
+        )
     ]
 
     categories = _format_categories(
-        profile_queries.get_category_breakdown(user_id, date_from=date_from, date_to=date_to)
+        profile_queries.get_category_breakdown(user_id, date_from=date_from, date_to=date_to, **filter_kwargs)
     )
 
     return render_template(
@@ -248,6 +283,12 @@ def profile():
         date_from=date_from,
         date_to=date_to,
         presets=presets,
+        q=q,
+        selected_categories=selected_categories,
+        expense_categories=EXPENSE_CATEGORIES,
+        amount_min=amount_min,
+        amount_max=amount_max,
+        filters_active=filters_active,
     )
 
 
@@ -260,7 +301,24 @@ def export_expenses():
     date_from = _parse_date(request.args.get("date_from"))
     date_to = _parse_date(request.args.get("date_to"))
 
-    transactions = profile_queries.get_all_transactions(user_id, date_from=date_from, date_to=date_to)
+    q = request.args.get("q", "").strip() or None
+    selected_categories = [c for c in request.args.getlist("category") if c in EXPENSE_CATEGORIES]
+    amount_min = _parse_amount(request.args.get("amount_min"))
+    amount_max = _parse_amount(request.args.get("amount_max"))
+
+    if amount_min is not None and amount_max is not None and amount_min > amount_max:
+        amount_min = None
+        amount_max = None
+
+    transactions = profile_queries.get_all_transactions(
+        user_id,
+        date_from=date_from,
+        date_to=date_to,
+        q=q,
+        categories=selected_categories,
+        amount_min=amount_min,
+        amount_max=amount_max,
+    )
 
     buffer = io.StringIO()
     writer = csv.writer(buffer)
