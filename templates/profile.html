@@ -20,24 +20,46 @@
 
     <div class="profile-filter-bar">
         <div class="filter-presets">
-            <a href="{{ url_for('profile') }}"
+            <a href="{{ url_for('profile', q=q, category=selected_categories, amount_min=amount_min, amount_max=amount_max) }}"
                class="filter-preset-btn{{ ' filter-preset-active' if active_preset == 'all_time' else '' }}">All Time</a>
-            <a href="{{ url_for('profile', date_from=presets.this_month[0], date_to=presets.this_month[1]) }}"
+            <a href="{{ url_for('profile', date_from=presets.this_month[0], date_to=presets.this_month[1], q=q, category=selected_categories, amount_min=amount_min, amount_max=amount_max) }}"
                class="filter-preset-btn{{ ' filter-preset-active' if active_preset == 'this_month' else '' }}">This Month</a>
-            <a href="{{ url_for('profile', date_from=presets.last_3_months[0], date_to=presets.last_3_months[1]) }}"
+            <a href="{{ url_for('profile', date_from=presets.last_3_months[0], date_to=presets.last_3_months[1], q=q, category=selected_categories, amount_min=amount_min, amount_max=amount_max) }}"
                class="filter-preset-btn{{ ' filter-preset-active' if active_preset == 'last_3_months' else '' }}">Last 3 Months</a>
-            <a href="{{ url_for('profile', date_from=presets.last_6_months[0], date_to=presets.last_6_months[1]) }}"
+            <a href="{{ url_for('profile', date_from=presets.last_6_months[0], date_to=presets.last_6_months[1], q=q, category=selected_categories, amount_min=amount_min, amount_max=amount_max) }}"
                class="filter-preset-btn{{ ' filter-preset-active' if active_preset == 'last_6_months' else '' }}">Last 6 Months</a>
         </div>
 
         <form method="get" action="{{ url_for('profile') }}" class="filter-custom-range{{ ' filter-preset-active' if active_preset == 'custom' else '' }}">
+            <input type="search" name="q" value="{{ q or '' }}" class="form-input filter-search-input" placeholder="Search descriptions...">
+
+            <details class="filter-category-dropdown">
+                <summary class="filter-preset-btn">Category{{ ' (%d)' % selected_categories|length if selected_categories else '' }}</summary>
+                <div class="filter-category-panel">
+                    {% for cat in expense_categories %}
+                    <label class="filter-category-option">
+                        <input type="checkbox" name="category" value="{{ cat }}"{{ ' checked' if cat in selected_categories else '' }}>
+                        {{ cat }}
+                    </label>
+                    {% endfor %}
+                </div>
+            </details>
+
+            <input type="number" step="0.01" min="0" name="amount_min" value="{{ amount_min if amount_min is not none else '' }}" class="form-input filter-date-input filter-amount-input" placeholder="Min ₹">
+            <span class="filter-range-sep">to</span>
+            <input type="number" step="0.01" min="0" name="amount_max" value="{{ amount_max if amount_max is not none else '' }}" class="form-input filter-date-input filter-amount-input" placeholder="Max ₹">
+
             <input type="date" name="date_from" value="{{ date_from or '' }}" class="form-input filter-date-input">
             <span class="filter-range-sep">to</span>
             <input type="date" name="date_to" value="{{ date_to or '' }}" class="form-input filter-date-input">
             <button type="submit" class="btn-primary filter-apply-btn">Apply</button>
         </form>
 
-        <a href="{{ url_for('export_expenses', date_from=date_from, date_to=date_to) }}" class="btn-ghost">Export CSV</a>
+        {% if filters_active %}
+        <a href="{{ url_for('profile') }}" class="filter-clear-btn">Clear filters</a>
+        {% endif %}
+
+        <a href="{{ url_for('export_expenses', date_from=date_from, date_to=date_to, q=q, category=selected_categories, amount_min=amount_min, amount_max=amount_max) }}" class="btn-ghost">Export CSV</a>
     </div>
 
     <div class="profile-stats">
