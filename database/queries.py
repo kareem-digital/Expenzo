@@ -102,6 +102,40 @@ def get_recent_transactions(user_id, limit=10, date_from=None, date_to=None):
     ]
 
 
+def get_all_transactions(user_id, date_from=None, date_to=None):
+    conn = get_db()
+    date_clause = ""
+    params = [user_id]
+    if date_from and date_to:
+        date_clause = "AND date BETWEEN ? AND ?"
+        params += [date_from, date_to]
+
+    try:
+        rows = conn.execute(
+            f"""
+            SELECT id, date, description, category, amount
+            FROM expenses
+            WHERE user_id = ?
+            {date_clause}
+            ORDER BY date DESC, id DESC
+            """,
+            params,
+        ).fetchall()
+    finally:
+        conn.close()
+
+    return [
+        {
+            "id": row["id"],
+            "date": row["date"],
+            "description": row["description"],
+            "category": row["category"],
+            "amount": row["amount"],
+        }
+        for row in rows
+    ]
+
+
 def insert_expense(user_id, amount, category, date, description):
     conn = get_db()
     try:
