@@ -32,7 +32,7 @@ def test_get_recent_transactions_ordering(seed_expenses):
     dates = [t["date"] for t in txs]
     assert dates == sorted(dates, reverse=True)
     assert txs[0]["date"] == "2026-08-15"
-    assert set(txs[0].keys()) == {"date", "description", "category", "amount"}
+    assert set(txs[0].keys()) == {"id", "date", "description", "category", "amount"}
 
 
 def test_get_recent_transactions_empty(seed_user):

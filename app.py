@@ -202,6 +202,7 @@ def profile():
 
     transactions = [
         {
+            "id": tx["id"],
             "date": tx["date"],
             "description": tx["description"],
             "category": tx["category"],
@@ -303,9 +304,75 @@ def add_expense():
     return redirect(url_for("profile"))
 
 
-@app.route("/expenses/<int:id>/edit")
+@app.route("/expenses/<int:id>/edit", methods=["GET", "POST"])
 def edit_expense(id):
-    return "Edit expense — coming in Step 8"
+    if not session.get("user_id"):
+        return redirect(url_for("login"))
+
+    expense = profile_queries.get_expense_by_id(id, session["user_id"])
+    if expense is None:
+        abort(404)
+
+    if request.method == "GET":
+        return render_template(
+            "edit_expense.html",
+            expense=expense,
+            categories=EXPENSE_CATEGORIES,
+        )
+
+    if request.method != "POST":
+        abort(405)
+
+    amount_raw = request.form.get("amount", "")
+    category = request.form.get("category", "")
+    date_raw = request.form.get("date", "")
+    description = request.form.get("description", "").strip()
+
+    form_values = {
+        "amount": amount_raw,
+        "category": category,
+        "date": date_raw,
+        "description": description,
+    }
+
+    errors = []
+
+    try:
+        amount = float(amount_raw)
+        if amount <= 0:
+            errors.append("Please enter a valid amount greater than 0.")
+    except ValueError:
+        amount = None
+        errors.append("Please enter a valid amount greater than 0.")
+
+    if category not in EXPENSE_CATEGORIES:
+        errors.append("Please select a valid category.")
+
+    try:
+        datetime.strptime(date_raw, "%Y-%m-%d")
+    except ValueError:
+        errors.append("Please enter a valid date.")
+
+    if errors:
+        for message in errors:
+            flash(message, "error")
+        return render_template(
+            "edit_expense.html",
+            expense={**expense, **form_values},
+            categories=EXPENSE_CATEGORIES,
+        )
+
+    profile_queries.update_expense(
+        expense_id=id,
+        user_id=session["user_id"],
+        amount=amount,
+        category=category,
+        date=date_raw,
+        description=description or None,
+    )
+
+    flash("Expense updated successfully.", "success")
+    return redirect(url_for("profile"))
 
 
 @app.route("/expenses/<int:id>/delete")
