@@ -2,6 +2,7 @@ import sqlite3
 from datetime import datetime
 
 from flask import Flask, render_template, request, redirect, url_for, flash, abort, session
+from flask_wtf.csrf import CSRFError, CSRFProtect
 from werkzeug.security import check_password_hash
 
 from database.db import init_db, seed_db, create_user, get_user_by_email, get_user_by_id
@@ -9,6 +10,13 @@ from database import queries as profile_queries
 
 app = Flask(__name__)
 app.secret_key = "dev-secret-key-change-in-production"
+csrf = CSRFProtect(app)
+
+
+@app.errorhandler(CSRFError)
+def handle_csrf_error(error):
+    flash("Your session expired or the form was resubmitted. Please try again.", "error")
+    return redirect(url_for("login")), 400
 
 
 @app.context_processor
