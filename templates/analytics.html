@@ -4,31 +4,68 @@
 
 {% block content %}
 
-<section class="analytics-section">
+<section class="analytics-section analytics-section-dashboard">
 
-    <div class="coming-soon-card">
-        <div class="coming-soon-icon">
-            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/>
-                <path d="M12 7v5l3.5 3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <div class="profile-stats analytics-momentum">
+        <div class="profile-stat-card">
+            <span class="profile-stat-label">This month</span>
+            <span class="profile-stat-value">₹{{ trend.this_month }}</span>
+        </div>
+        <div class="profile-stat-card">
+            <span class="profile-stat-label">Last month</span>
+            <span class="profile-stat-value">₹{{ trend.last_month }}</span>
+        </div>
+        <div class="profile-stat-card">
+            <span class="profile-stat-label">Change vs. last month</span>
+            {% if trend.percent_change is none %}
+            <span class="profile-stat-value trend-flat">—</span>
+            {% elif trend.percent_change > 0 %}
+            <span class="profile-stat-value trend-up">▲ {{ trend.percent_change }}%</span>
+            {% elif trend.percent_change < 0 %}
+            <span class="profile-stat-value trend-down">▼ {{ -trend.percent_change }}%</span>
+            {% else %}
+            <span class="profile-stat-value trend-flat">No change</span>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="profile-columns">
+
+        <div class="profile-panel">
+            <h2 class="profile-panel-title">Monthly Spending Trend</h2>
+            <svg class="trend-chart" viewBox="0 0 300 160" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Monthly spending trend for the last 6 months">
+                {% for m in monthly_totals %}
+                {% set bar_width = 32 %}
+                {% set gap = 18 %}
+                {% set x = loop.index0 * (bar_width + gap) + gap %}
+                {% set bar_height = (m.percent / 100 * 110) | round(0, 'floor') %}
+                <rect x="{{ x }}" y="{{ 130 - bar_height }}" width="{{ bar_width }}" height="{{ bar_height if bar_height > 0 else 2 }}"
+                      rx="3" style="fill: var(--accent)"></rect>
+                <text x="{{ x + bar_width / 2 }}" y="146" text-anchor="middle" class="trend-chart-label">{{ m.label }}</text>
+                <text x="{{ x + bar_width / 2 }}" y="{{ 122 - bar_height }}" text-anchor="middle" class="trend-chart-value">₹{{ m.total }}</text>
+                {% endfor %}
             </svg>
         </div>
 
-        <span class="coming-soon-badge">Coming Soon</span>
-
-        <h1 class="coming-soon-title">Advanced Analytics</h1>
-        <p class="coming-soon-body">
-            We're working on powerful insights and visualizations
-            to help you understand your spending patterns better.
-        </p>
-
-        <div class="coming-soon-dots">
-            <span class="coming-soon-dot"></span>
-            <span class="coming-soon-dot"></span>
-            <span class="coming-soon-dot"></span>
+        <div class="profile-panel">
+            <h2 class="profile-panel-title">By Category</h2>
+            <div class="profile-bars">
+                {% for cat in categories %}
+                <div class="profile-bar-item">
+                    <div class="profile-bar-row">
+                        <span class="profile-bar-label">{{ cat.name }}</span>
+                        <span class="profile-bar-amount">₹{{ cat.total }}</span>
+                    </div>
+                    <div class="bar-track bar-track-thin">
+                        <div class="bar-fill bar-fill-{{ cat.slug }}" style="width: {{ cat.percent }}%"></div>
+                    </div>
+                </div>
+                {% else %}
+                <p class="analytics-empty">No expenses yet — add one to see your category breakdown.</p>
+                {% endfor %}
+            </div>
         </div>
 
-        <p class="coming-soon-footnote">We're crafting something special</p>
     </div>
 
 </section>

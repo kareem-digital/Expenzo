@@ -172,6 +172,85 @@ def delete_expense(expense_id, user_id):
         conn.close()
 
 
+def _shift_month(year, month, offset):
+    """Return (year, month) offset by `offset` months (negative = past)."""
+    total = (year * 12 + (month - 1)) + offset
+    return total // 12, total % 12 + 1
+
+
+def get_monthly_totals(user_id, months=6):
+    today = datetime.today().date()
+
+    month_keys = []
+    for i in range(months):
+        year, month = _shift_month(today.year, today.month, -i)
+        month_keys.append(f"{year:04d}-{month:02d}")
+    month_keys.reverse()
+
+    conn = get_db()
+    try:
+        rows = conn.execute(
+            """
+            SELECT strftime('%Y-%m', date) AS month, SUM(amount) AS total
+            FROM expenses
+            WHERE user_id = ?
+            GROUP BY month
+            """,
+            (user_id,),
+        ).fetchall()
+    finally:
+        conn.close()
+
+    totals_by_month = {row["month"]: row["total"] for row in rows}
+
+    return [
+        {
+            "month": key,
+            "label": datetime.strptime(key, "%Y-%m").strftime("%b"),
+            "total": totals_by_month.get(key, 0) or 0,
+        }
+        for key in month_keys
+    ]
+
+
+def get_month_over_month(user_id):
+    today = datetime.today().date()
+    this_month_key = f"{today.year:04d}-{today.month:02d}"
+
+    last_month_year, last_month = _shift_month(today.year, today.month, -1)
+    last_month_key = f"{last_month_year:04d}-{last_month:02d}"
+
+    conn = get_db()
+    try:
+        rows = conn.execute(
+            """
+            SELECT strftime('%Y-%m', date) AS month, SUM(amount) AS total
+            FROM expenses
+            WHERE user_id = ? AND strftime('%Y-%m', date) IN (?, ?)
+            GROUP BY month
+            """,
+            (user_id, this_month_key, last_month_key),
+        ).fetchall()
+    finally:
+        conn.close()
+
+    totals_by_month = {row["month"]: row["total"] for row in rows}
+
+    this_month_total = totals_by_month.get(this_month_key, 0) or 0
+    last_month_total = totals_by_month.get(last_month_key, 0) or 0
+
+    if last_month_total == 0:
+        percent_change = None
+    else:
+        percent_change = ((this_month_total - last_month_total) / last_month_total) * 100
+
+    return {
+        "this_month": this_month_total,
+        "last_month": last_month_total,
+        "percent_change": percent_change,
+    }
+
+
 def get_category_breakdown(user_id, date_from=None, date_to=None):
     conn = get_db()
     date_clause = ""

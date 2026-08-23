@@ -141,6 +141,18 @@ def _parse_date(value):
     return value
 
 
+def _format_categories(raw_categories):
+    return [
+        {
+            "name": cat["name"],
+            "slug": cat["name"].lower(),
+            "total": f"{cat['amount']:,.2f}",
+            "percent": cat["pct"],
+        }
+        for cat in raw_categories
+    ]
+
+
 EXPENSE_CATEGORIES = [
     "Food",
     "Transport",
@@ -212,15 +224,9 @@ def profile():
         for tx in profile_queries.get_recent_transactions(user_id, limit=10, date_from=date_from, date_to=date_to)
     ]
 
-    categories = [
-        {
-            "name": cat["name"],
-            "slug": cat["name"].lower(),
-            "total": f"{cat['amount']:,.2f}",
-            "percent": cat["pct"],
-        }
-        for cat in profile_queries.get_category_breakdown(user_id, date_from=date_from, date_to=date_to)
-    ]
+    categories = _format_categories(
+        profile_queries.get_category_breakdown(user_id, date_from=date_from, date_to=date_to)
+    )
 
     return render_template(
         "profile.html",
@@ -237,9 +243,38 @@ def profile():
 
 @app.route("/analytics")
 def analytics():
-    if not session.get("user_id"):
+    user_id = session.get("user_id")
+    if not user_id:
         return redirect(url_for("login"))
-    return render_template("analytics.html")
+
+    raw_monthly_totals = profile_queries.get_monthly_totals(user_id)
+    max_total = max((m["total"] for m in raw_monthly_totals), default=0)
+    monthly_totals = [
+        {
+            "label": m["label"],
+            "total": f"{m['total']:,.2f}",
+            "percent": round((m["total"] / max_total) * 100) if max_total > 0 else 0,
+        }
+        for m in raw_monthly_totals
+    ]
+
+    momentum = profile_queries.get_month_over_month(user_id)
+    trend = {
+        "this_month": f"{momentum['this_month']:,.2f}",
+        "last_month": f"{momentum['last_month']:,.2f}",
+        "percent_change": (
+            None if momentum["percent_change"] is None else round(momentum["percent_change"], 1)
+        ),
+    }
+
+    categories = _format_categories(profile_queries.get_category_breakdown(user_id))
+
+    return render_template(
+        "analytics.html",
+        monthly_totals=monthly_totals,
+        trend=trend,
+        categories=categories,
+    )
 
 
 @app.route("/expenses/add", methods=["GET", "POST"])
