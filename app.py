@@ -1,7 +1,9 @@
+import csv
+import io
 import sqlite3
 from datetime import datetime
 
-from flask import Flask, render_template, request, redirect, url_for, flash, abort, session
+from flask import Flask, Response, render_template, request, redirect, url_for, flash, abort, session
 from flask_wtf.csrf import CSRFError, CSRFProtect
 from werkzeug.security import check_password_hash
 
@@ -246,6 +248,30 @@ def profile():
         date_from=date_from,
         date_to=date_to,
         presets=presets,
+    )
+
+
+@app.route("/expenses/export")
+def export_expenses():
+    user_id = session.get("user_id")
+    if not user_id:
+        return redirect(url_for("login"))
+
+    date_from = _parse_date(request.args.get("date_from"))
+    date_to = _parse_date(request.args.get("date_to"))
+
+    transactions = profile_queries.get_all_transactions(user_id, date_from=date_from, date_to=date_to)
+
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(["Date", "Description", "Category", "Amount"])
+    for tx in transactions:
+        writer.writerow([tx["date"], tx["description"] or "", tx["category"], f"{tx['amount']:.2f}"])
+
+    return Response(
+        buffer.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="expenses.csv"'},
     )
 
 

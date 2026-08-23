@@ -36,6 +36,8 @@
             <input type="date" name="date_to" value="{{ date_to or '' }}" class="form-input filter-date-input">
             <button type="submit" class="btn-primary filter-apply-btn">Apply</button>
         </form>
+
+        <a href="{{ url_for('export_expenses', date_from=date_from, date_to=date_to) }}" class="btn-ghost">Export CSV</a>
     </div>
 
     <div class="profile-stats">
