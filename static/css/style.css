@@ -1052,6 +1052,69 @@ a { color: inherit; text-decoration: none; }
     padding: 0.5rem 0;
 }
 
+/* ------------------------------------------------------------------ */
+/* Budgets                                                             */
+/* ------------------------------------------------------------------ */
+
+.budgets-header { margin-bottom: 1.5rem; }
+
+.budgets-subtitle {
+    color: var(--ink-muted);
+    font-size: 0.9rem;
+    margin-top: 0.25rem;
+}
+
+.budgets-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 1rem;
+}
+
+.budget-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.budget-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.budget-amounts {
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--ink-soft);
+}
+
+.bar-fill-over { background: var(--danger); }
+
+.budget-over-note {
+    font-size: 0.8rem;
+    color: var(--danger);
+    font-weight: 500;
+}
+
+.budget-empty-note {
+    font-size: 0.85rem;
+    color: var(--ink-muted);
+}
+
+.budget-form {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: auto;
+}
+
+.budget-input { flex: 1; }
+
+.budget-save-btn {
+    width: auto;
+    padding: 0.65rem 1.25rem;
+}
+
 .coming-soon-card {
     position: relative;
     width: 100%;

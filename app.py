@@ -285,6 +285,54 @@ def analytics():
     )
 
 
+@app.route("/budgets", methods=["GET", "POST"])
+def budgets():
+    user_id = session.get("user_id")
+    if not user_id:
+        return redirect(url_for("login"))
+
+    if request.method == "POST":
+        category = request.form.get("category", "")
+        limit_raw = request.form.get("monthly_limit", "")
+
+        if category not in EXPENSE_CATEGORIES:
+            flash("Please select a valid category.", "error")
+            return redirect(url_for("budgets"))
+
+        try:
+            monthly_limit = float(limit_raw)
+            if monthly_limit <= 0:
+                raise ValueError
+        except ValueError:
+            flash("Please enter a valid budget amount greater than 0.", "error")
+            return redirect(url_for("budgets"))
+
+        profile_queries.set_budget(user_id, category, monthly_limit)
+        flash("Budget saved successfully.", "success")
+        return redirect(url_for("budgets"))
+
+    limits = profile_queries.get_budgets(user_id)
+    spending = profile_queries.get_current_month_spending_by_category(user_id)
+
+    category_budgets = []
+    for name in EXPENSE_CATEGORIES:
+        limit = limits.get(name)
+        spent = spending.get(name, 0) or 0
+        percent = min(round((spent / limit) * 100), 100) if limit else 0
+        category_budgets.append(
+            {
+                "name": name,
+                "slug": name.lower(),
+                "limit": limit,
+                "spent": spent,
+                "percent": percent,
+                "over_budget": limit is not None and spent >= limit,
+            }
+        )
+
+    return render_template("budgets.html", category_budgets=category_budgets)
+
+
 @app.route("/expenses/add", methods=["GET", "POST"])
 def add_expense():
     if not session.get("user_id"):
