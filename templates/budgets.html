@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block title %}Budgets — Expenzo{% endblock %}
+
+{% block content %}
+
+<section class="profile-section budgets-section">
+
+    <div class="profile-panel-header budgets-header">
+        <h1 class="profile-panel-title">Budgets</h1>
+        <p class="budgets-subtitle">Set a monthly spending limit per category and track this month's progress.</p>
+    </div>
+
+    <div class="budgets-grid">
+        {% for cat in category_budgets %}
+        <div class="profile-panel budget-card">
+            <div class="budget-card-header">
+                <span class="badge badge-{{ cat.slug }}">{{ cat.name }}</span>
+                {% if cat.limit %}
+                <span class="budget-amounts{{ ' trend-up' if cat.over_budget else '' }}">
+                    ₹{{ "%.2f"|format(cat.spent) }} / ₹{{ "%.2f"|format(cat.limit) }}
+                </span>
+                {% endif %}
+            </div>
+
+            {% if cat.limit %}
+            <div class="bar-track">
+                <div class="bar-fill bar-fill-{{ cat.slug }}{{ ' bar-fill-over' if cat.over_budget else '' }}" style="width: {{ cat.percent }}%"></div>
+            </div>
+            {% if cat.over_budget %}
+            <p class="budget-over-note">Over budget this month</p>
+            {% endif %}
+            {% else %}
+            <p class="budget-empty-note">No budget set for this category yet.</p>
+            {% endif %}
+
+            <form method="POST" action="{{ url_for('budgets') }}" class="budget-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="category" value="{{ cat.name }}">
+                <input type="number" name="monthly_limit" class="form-input budget-input"
+                       step="0.01" min="0.01" placeholder="Monthly limit (₹)"
+                       value="{{ cat.limit if cat.limit else '' }}" required>
+                <button type="submit" class="btn-primary budget-save-btn">Save</button>
+            </form>
+        </div>
+        {% endfor %}
+    </div>
+
+</section>
+
+{% endblock %}

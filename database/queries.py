@@ -251,6 +251,56 @@ def get_month_over_month(user_id):
     }
 
 
+def get_budgets(user_id):
+    conn = get_db()
+    try:
+        rows = conn.execute(
+            "SELECT category, monthly_limit FROM budgets WHERE user_id = ?",
+            (user_id,),
+        ).fetchall()
+    finally:
+        conn.close()
+
+    return {row["category"]: row["monthly_limit"] for row in rows}
+
+
+def set_budget(user_id, category, monthly_limit):
+    conn = get_db()
+    try:
+        conn.execute(
+            """
+            INSERT INTO budgets (user_id, category, monthly_limit)
+            VALUES (?, ?, ?)
+            ON CONFLICT(user_id, category) DO UPDATE SET monthly_limit = excluded.monthly_limit
+            """,
+            (user_id, category, monthly_limit),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def get_current_month_spending_by_category(user_id):
+    today = datetime.today().date()
+    this_month_key = f"{today.year:04d}-{today.month:02d}"
+
+    conn = get_db()
+    try:
+        rows = conn.execute(
+            """
+            SELECT category, SUM(amount) AS total
+            FROM expenses
+            WHERE user_id = ? AND strftime('%Y-%m', date) = ?
+            GROUP BY category
+            """,
+            (user_id, this_month_key),
+        ).fetchall()
+    finally:
+        conn.close()
+
+    return {row["category"]: row["total"] for row in rows}
+
+
 def get_category_breakdown(user_id, date_from=None, date_to=None):
     conn = get_db()
     date_clause = ""
